@@ -1,5 +1,10 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Paste Mandarin phrases in any format and export a Pleco flashcard file.">
 <title>Pleco Phrase Catcher</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Noto+Sans+SC:wght@400;600&display=swap">
 <style>
@@ -18,6 +23,12 @@
   --bg:#0F1513; --surface:#17201D; --ink:#E4ECE8; --muted:#94A39D; --line:#2A3632;
   --jade:#4CC59C; --jade-soft:#173329; --seal:#F07F72; --seal-soft:#3A1F1C; --amber:#E6B455; --amber-soft:#352A14; color-scheme:dark}
 *{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+a{color:var(--jade)}
+.tag a{color:var(--jade);font-weight:600;text-decoration:none}
+.tag a:hover{text-decoration:underline}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
 .wrap{max-width:1180px;margin:0 auto;display:grid;gap:20px}
@@ -78,7 +89,8 @@ details pre{white-space:pre-wrap;font:13px/1.6 var(--f-body),var(--f-han);backgr
 .filter button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
 </style>
-
+</head>
+<body>
 <div class="wrap">
   <header>
     <h1><span class="han">记</span>Pleco Phrase Catcher</h1>
@@ -108,7 +120,7 @@ Can you speak more slowly?
         <div class="hint" style="margin-top:8px;display:grid;gap:6px">
           <div>One phrase per line, fields in any order, split by <code>|</code>, a tab, <code> - </code> or <code>=</code>. Or no separator at all: <code>谢谢 xièxie thank you</code>.</div>
           <div>Blocks of 2–3 lines (characters, pinyin, English) with a blank line between phrases.</div>
-          <div>Only English, or only characters? Add it anyway. Pinyin is filled from the characters automatically, and <b>Fill with Claude</b> translates whatever is still missing.</div>
+          <div>Only English, or only characters? Add it anyway. Pinyin is filled from the characters automatically. For a card with no Chinese or no English, tap <b>Translate ↗</b> on the card, then paste the result into the empty field.</div>
         </div>
       </details>
     </section>
@@ -140,7 +152,7 @@ Can you speak more slowly?
           </label>
         </div>
         <div class="row">
-          <button class="primary" id="exportBtn">Export .txt</button>
+          <button class="primary" id="exportBtn">Download .txt</button>
           <button id="copyBtn">Copy file text</button>
         </div>
         <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px">
@@ -159,14 +171,14 @@ Can you speak more slowly?
       </div>
     </section>
   </div>
-  <div class="version">Version 4 · parser handles Latin words inside Chinese (VPN, iPhone)</div>
+  <div class="version">Public version 1 · Your cards are saved in this browser only, so clearing browser data deletes them. <a href="https://github.com/zoomiest2/plecoroundup">Source on GitHub</a></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
 <script>
 (() => {
 const $ = s => document.querySelector(s);
-const use = n => (window.claude && window.claude.use) ? window.claude.use(n) : Promise.resolve(null);
+const use = () => Promise.resolve(null);   // public version: no claude.ai services
 const HAN = /[㐀-鿿豈-﫿]/;
 const HAN_RUN = /[㐀-鿿豈-﫿][㐀-鿿豈-﫿　-〿＀-￯0-9\s]*[㐀-鿿豈-﫿　-〿！？，．]?/;
 const TONED = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]|[a-zü]+[1-5]\b/i;
@@ -308,14 +320,14 @@ function render(){
     (todo.length?`<span class="chip warn">${todo.length} incomplete</span>`:'') +
     (cards.some(suspect)?`<span class="chip warn">${cards.filter(suspect).length} to check</span>`:'');
   const fb = $('#fillBtn');
-  fb.hidden = !todo.length;
+  fb.hidden = true;
   if(!filling){ fb.disabled = fillUnavailable && !samplePending; fb.textContent = `Fill ${todo.length} with Claude`; }
   const done = cards.filter(c=>c.exported).length;
   const pb = $('#purgeBtn'); if(!pb.classList.contains('armed')){ pb.disabled = !done; pb.textContent = done?`Delete ${done} exported card${done>1?'s':''}`:'Delete exported cards'; }
   const shown = filter==='all'?cards:filter==='todo'?todo:fresh;
   const box = $('#cards');
   if(!shown.length){
-    box.innerHTML = `<div class="empty">${cards.length? 'Nothing here. Switch the filter above to see other cards.' : 'Your deck is empty. Paste phrases on the left and tap <b>Add to deck</b>; they stay here, synced, until you export.'}</div>`;
+    box.innerHTML = `<div class="empty">${cards.length? 'Nothing here. Switch the filter above to see other cards.' : 'Your deck is empty. Paste phrases on the left and tap <b>Add to deck</b>; they stay here, in this browser, until you export.'}</div>`;
     return;
   }
   box.innerHTML = shown.map(c=>`
@@ -329,8 +341,16 @@ function render(){
         <button class="ghost" data-del aria-label="Delete card">✕</button>
         <span class="tag${c.exported?' sent':''}">${c.exported?'exported':'new'}</span>
         ${suspect(c)?'<span class="tag warn">Check this card</span>':''}
+        ${translateLink(c)}
       </div>
     </div>`).join('');
+}
+
+function translateLink(c){
+  let url = '';
+  if(!c.hanzi && c.english) url = 'https://translate.google.com/?sl=en&tl=zh-CN&op=translate&text=' + encodeURIComponent(c.english);
+  else if(c.hanzi && !c.english) url = 'https://translate.google.com/?sl=zh-CN&tl=en&op=translate&text=' + encodeURIComponent(c.hanzi);
+  return url ? `<span class="tag"><a href="${url}" target="_blank" rel="noopener">Translate ↗</a></span>` : '';
 }
 
 /* ---------- actions ---------- */
@@ -347,9 +367,8 @@ $('#addBtn').onclick = () => {
   });
   const missing = parsed.length - cards.filter(c=>c.created>now-parsed.length && complete(c)).length;
   $('#paste').value = ''; saveDraft();
-  say('#capStatus', `Added ${parsed.length} card${parsed.length>1?'s':''}.` + (missing? ` ${missing} still need filling.`:''), 'good');
+  say('#capStatus', `Added ${parsed.length} card${parsed.length>1?'s':''}.` + (missing? ` ${missing} still need filling: tap Translate ↗ on those cards.`:''), 'good');
   filter = 'new'; syncFilter(); render();
-  if(missing) fillMissing();
 };
 $('#clearBtn').onclick = () => { $('#paste').value=''; saveDraft(); say('#capStatus',''); };
 
@@ -369,10 +388,7 @@ function syncFilter(){ document.querySelectorAll('.filter button').forEach(b=>b.
 document.querySelectorAll('.filter button').forEach(b=>b.onclick=()=>{ filter=b.dataset.f; syncFilter(); render(); });
 
 /* ---------- Claude fill ---------- */
-let sample = null, fillUnavailable = true, filling = false, samplePending = true;
-use('sample').then(s=>{ sample=s; fillUnavailable=!s; samplePending=false; render();
-  if(!s && cards.some(c=>!complete(c))) say('#fillStatus','Fill with Claude isn’t available in this view. Open the page on claude.ai while signed in, or type the missing fields.','err');
-}).catch(()=>{ samplePending=false; render(); });
+let sample = null, fillUnavailable = true, filling = false, samplePending = false;
 
 $('#fillBtn').onclick = () => fillMissing();
 async function fillMissing(){
@@ -432,15 +448,15 @@ $('#exportBtn').onclick = async () => {
   const skipped = cards.filter(c=>!c.hanzi && ($('#scope').value==='all'||!c.exported)).length;
   const text = buildFile(list);
   const name = `pleco-${new Date().toISOString().slice(0,10)}.txt`;
-  let dl = null; try{ dl = await use('downloads'); }catch{}
-  if(!dl){ showFallback(text); say('#expStatus','Saving files isn’t available here. Copy the text below into a .txt file instead.','err'); return; }
   try{
-    await dl.save({filename:name, data:new Blob([text],{type:'text/plain;charset=utf-8'})});
+    const url = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
     markExported(list);
-    say('#expStatus', `Saved ${list.length} card${list.length>1?'s':''} to ${name}.` + (skipped?` ${skipped} without characters were left out.`:''), 'good');
-  }catch(e){
-    if(e.code==='declined') say('#expStatus','Save cancelled. Nothing was marked as exported.');
-    else { showFallback(text); say('#expStatus','Could not save the file. Copy the text below instead.','err'); }
+    say('#expStatus', `Downloaded ${name} with ${list.length} card${list.length>1?'s':''}.` + (skipped?` ${skipped} without characters were left out.`:''), 'good');
+  }catch{
+    showFallback(text); say('#expStatus','Could not download the file. Copy the text below into a .txt file instead.','err');
   }
 };
 $('#copyBtn').onclick = () => {
@@ -481,3 +497,5 @@ backfillPinyin(); render();
 connectDb();
 })();
 </script>
+</body>
+</html>
